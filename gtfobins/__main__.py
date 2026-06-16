@@ -1,6 +1,5 @@
 import os
 import re
-import shlex
 import sys
 import typing as tp
 from collections import defaultdict
@@ -187,20 +186,21 @@ def parse_args():
         help="read executables from stdin",
     )
     code_view_group = parser.add_argument_group("code view options")
-    code_view_group.add_argument(
+    code_opts = code_view_group.add_mutually_exclusive_group()
+    code_opts.add_argument(
         "-c",
         "--code",
         dest="show_code",
         action="store_true",
         help="show GTFOBins code for each match",
     )
-    code_view_group.add_argument(
+    code_opts.add_argument(
         "--one-line",
-        dest="one_line",
-        action="store_true",
+        dest="show_code",
+        action="store_const",
+        const=-1,
         help="""\
-        reformat code to their oneliner equivalent.
-        implies '--code'.
+        show GTFOBins code for each match as their oneliner equivalent.
         note:
             this option is not context-aware;
             input sent to spawned tty processes
@@ -277,50 +277,57 @@ def main():
 
     out_lines = []
 
-    show_one_liners = getattr(ns, "one_line", False)
-    show_code = getattr(ns, "show_code", False) or show_one_liners
-
-    if show_code:
+    if show_code := getattr(ns, "show_code", False):
         # ex -> fn -> code -> [*ctx]
         out = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
-        code_getter = lambda dct: dct.get("code")
         for ex, scope in seen.items():
             fn_obj = GTFOBINS["executables"][ex]["functions"]
-            for info in scope:
-                for fn, ctx_info in info:
-                    for fn_code, ctx in zip(
-                        map(code_getter, fn_obj[fn]), ctx_info, strict=True
-                    ):
-                        for x, d in ctx:
-                            d = dict(d or {})
-                            code = code_getter(d) or fn_code
-                            out[ex][fn][code].append(x)
-        indent = ("\xa0" * 4).__add__
-        heredoc_re = re.compile(r"(^[^\n]+?)\s*<<EOF\n(.+?)^EOF\n", re.M | re.S)
-
-        def sub_heredoc(m: re.Match[str], /) -> str:
-            cmd, stdin = m.groups()
-            if cmd.startswith("cat"):
-                cmd = cmd.removeprefix("cat").lstrip()
-            else:
-                cmd = f"| {cmd}"
-            argv = ["printf", r"%s\n", *stdin.splitlines()]
-            cmd = " ".join([shlex.join(argv).replace('"\'"', r"\'"), cmd])
-            return cmd
-
-        for ex in sorted(out):
-            out_items = sorted(
-                (fn, sorted(contexts), code)
-                for fn, ctx_dct in out[ex].items()
-                for code, contexts in ctx_dct.items()
+            flattened = (
+                (fn, dict(d or {}).get("code", fn_code), x)
+                for info in scope
+                for fn, ctx_info in info
+                for fn_code, ctx in zip(
+                    (fn_d["code"] for fn_d in fn_obj[fn]),
+                    ctx_info,
+                    strict=True,
+                )
+                for x, d in ctx
             )
-            if show_one_liners:
+            for fn, code, x in flattened:
+                out[ex][fn][code].append(x)
+
+        def gen():
+            for ex in sorted(out):
+                yield ex, sorted(
+                    (fn, sorted(contexts), code)
+                    for fn, ctx_dct in out[ex].items()
+                    for code, contexts in ctx_dct.items()
+                )
+
+        if show_code == -1:
+            import shlex
+
+            heredoc_re = re.compile(r"(^[^\n]+?)\s*<<EOF\n(.+?)^EOF\n", re.M | re.S)
+
+            def sub_heredoc(m: re.Match[str], /) -> str:
+                cmd, stdin = m.groups()
+                if cmd.startswith("cat"):
+                    cmd = cmd.removeprefix("cat").lstrip()
+                else:
+                    cmd = f"| {cmd}"
+                argv = ["printf", r"%s\n", *stdin.splitlines()]
+                cmd = " ".join([shlex.join(argv).replace('"\'"', r"\'"), cmd])
+                return cmd
+
+            for ex, out_items in gen():
                 for fn, contexts, code in out_items:
                     code = heredoc_re.sub(sub_heredoc, code)
                     code = "; ".join(filter(None, code.splitlines()))
                     ctx = ",".join(contexts)
                     out_lines.append(f"{ex}:{fn}[{ctx}]\t{code}")
-            else:
+        else:
+            indent = ("\xa0" * 4).__add__
+            for ex, out_items in gen():
                 out_lines.append(ex)
                 for fn, contexts, code in out_items:
                     out_lines.append(f"└──\xa0{fn}[%s]" % ",".join(contexts))
@@ -330,12 +337,10 @@ def main():
             buf = []
             for info in scope:
                 for fn, ctx_info in info:
-                    s = f"{fn}[%s]"
                     contexts = set(x[0] for xs in ctx_info for x in xs)
                     if not contexts:
                         continue
-                    s %= ",".join(sorted(contexts))
-                    buf.append(s)
+                    buf.append("{}[{}]".format(fn, ",".join(sorted(contexts))))
             if buf:
                 buf.sort()
                 out_lines.append("{}\t{}".format(ex, ",".join(buf)))
