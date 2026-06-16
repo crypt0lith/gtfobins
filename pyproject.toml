@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools", "setuptools_scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gtfobins"
+dynamic = ["version"]
+description = "search GTFOBins from the command line"
+readme = "README.md"
+requires-python = ">=3.12,<4.0"
+authors = [{ name = "crypt0lith" }]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = [
+    "requests>=1.0.0",
+]
+
+[project.scripts]
+gtfobins = "gtfobins.__main__:main"
+
+[tool.setuptools_scm]
+write_to = "gtfobins/_version.py"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["gtfobins*"]
