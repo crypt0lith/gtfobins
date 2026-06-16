@@ -8,7 +8,7 @@ Search for abusable Unix executables without leaving the command line!
 
 ```
 gtfobins [--all] [--stdin]
-         [-c] [--one-line]
+         [-c | --one-line]
          [-x EXPR]
          [--shell] [--cmd] [--revshell] [--bind]
          [--write] [--read] [--upload] [--download]
@@ -24,7 +24,7 @@ executables:
 
 code view options:
   -c, --code            show GTFOBins code for each match
-  --one-line            reformat code to their oneliner equivalent. implies '--code'.
+  --one-line            show GTFOBins code for each match as their oneliner equivalent.
                         note:
                             this option is not context-aware;
                             input sent to spawned tty processes will be concatenated with normal shell commands
