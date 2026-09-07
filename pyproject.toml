@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-gtfobins = "gtfobins.__main__:main"
+gtfobins = "gtfobins:main"
 
 [tool.black]
 preview = true
