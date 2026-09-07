@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools", "setuptools_scm"]
+requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gtfobins"
-dynamic = ["version"]
-description = "search GTFOBins from the command line"
+version = "0.2.0"
+description = "Search GTFOBins from the command line"
 readme = "README.md"
 requires-python = ">=3.12,<4.0"
 authors = [{ name = "crypt0lith" }]
@@ -23,9 +23,12 @@ dependencies = [
 [project.scripts]
 gtfobins = "gtfobins.__main__:main"
 
-[tool.setuptools_scm]
-write_to = "gtfobins/_version.py"
+[tool.black]
+preview = true
+skip-magic-trailing-comma = true
+target-version = ["py312"]
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["gtfobins*"]
+[tool.isort]
+profile = "black"
+split_on_trailing_comma = false
+combine_as_imports = true
